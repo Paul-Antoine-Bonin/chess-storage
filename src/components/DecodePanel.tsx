@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { decodePgn } from '../codec/decode'
 import { CodecError, type CodecErrorCode, type DecodeResult } from '../codec/types'
 import { EmptyViewer, ReplayViewer } from './ReplayViewer'
+import { Sky } from './Scenery'
 
 const MAX_PGN_LENGTH = 300_000
 
@@ -54,7 +55,7 @@ export function DecodePanel() {
   const hasMoves = result?.games.some((game) => game.steps.length > 0)
 
   return (
-    <div className="bench"><div className="workspace">
+    <div className="bench"><Sky /><div className="workspace">
       <div className="column">
         <form
           className="stack"

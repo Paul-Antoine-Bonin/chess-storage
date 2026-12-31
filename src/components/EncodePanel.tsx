@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_MAX_PLIES, encodeText } from '../codec/encode'
 import { CodecError, type EncodeResult } from '../codec/types'
 import { EmptyViewer, ReplayViewer } from './ReplayViewer'
+import { Sky } from './Scenery'
 
 /** About three seconds of work. Beyond that the page would freeze for too long. */
 const MAX_BYTES = 10_000
@@ -69,7 +70,7 @@ export function EncodePanel() {
 
   return (
     <>
-      <div className="bench">
+      <div className="bench"><Sky />
         <div className="workspace">
           <div className="column">
             <form

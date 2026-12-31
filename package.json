@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "6.0.2",
+    "@fontsource-variable/baloo-2": "6.0.2",
     "@fontsource/ibm-plex-mono": "6.0.2",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",

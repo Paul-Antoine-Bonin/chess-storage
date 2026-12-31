@@ -42,11 +42,22 @@ const SHAPES: Record<PieceSymbol, ReactNode> = {
   ),
 }
 
-export function Piece({ type, color }: { type: PieceSymbol; color: Color }) {
+/** Height of the eyes when the piece speaks. The knight already has one. */
+const FACE: Partial<Record<PieceSymbol, number>> = { p: 14, r: 21, b: 19, q: 25, k: 24 }
+
+export function Piece({ type, color, face = false }: { type: PieceSymbol; color: Color; face?: boolean }) {
+  const y = FACE[type]
   return (
-    <g className={`piece piece-${color}`}>
+    <g className={`piece piece-${color}${face ? ' has-face' : ''}`}>
       {SHAPES[type]}
       <path d={BASE} />
+      {face && y && (
+        <>
+          <circle className="eye" cx="20" cy={y} r="1.3" />
+          <circle className="eye" cx="25" cy={y} r="1.3" />
+          <path className="smile" d={`M20.6 ${y + 3}q1.9 1.8 3.8 0`} />
+        </>
+      )}
     </g>
   )
 }

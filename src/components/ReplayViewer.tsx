@@ -1,10 +1,12 @@
-import { Chess } from 'chess.js'
+import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { legalMoves } from '../codec/legal'
 import { buildMapping } from '../codec/mapping'
 import type { Step } from '../codec/types'
 import { BitStream } from './BitStream'
 import { Board } from './Board'
+import { Piece } from './Piece'
+import { Island } from './Scenery'
 
 interface Props {
   mode: 'encode' | 'decode'
@@ -19,16 +21,19 @@ interface Cursor {
 }
 
 const START = new Chess().fen()
-const PLAY_DELAY = 700
+const PLAY_DELAY = 900
+const TRAIL_LENGTH = 5
+
+const moveName = (ply: number, san: string) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '...'} ${san}`
 
 /** Shown before there is a game to replay. */
 export function EmptyViewer({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="empty-viewer">
-      <Board fen={START} />
+      <Island><Board fen={START} /></Island>
       <div>
         <h2 className="move-name">{title}</h2>
-        <p className="summary">{children}</p>
+        <Guide type="p" color="w"><p>{children}</p></Guide>
       </div>
     </div>
   )
@@ -38,6 +43,8 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
   const games = useMemo(() => allGames.filter((game) => game.steps.length > 0), [allGames])
   const [cursor, setCursor] = useState<Cursor>({ game: 0, ply: 0 })
   const [playing, setPlaying] = useState(false)
+  /** Set when the last action played a move, so that its piece slides. */
+  const [played, setPlayed] = useState<string>()
   const [preview, setPreview] = useState<string | null>(null)
 
   const steps = games[cursor.game]!.steps
@@ -56,6 +63,7 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
 
   const go = (next: Cursor) => {
     setPreview(null)
+    setPlayed(next.game === cursor.game && next.ply === cursor.ply + 1 ? step?.uci : undefined)
     setCursor(next)
   }
   const jump = (next: Cursor) => {
@@ -101,14 +109,14 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
     event.preventDefault()
   }
 
-  const moveName = step
-    ? `${Math.floor(cursor.ply / 2) + 1}${cursor.ply % 2 === 0 ? '.' : '...'} ${step.san}`
-    : 'End of game'
+  const mover = step
+    ? new Chess(step.fenBefore).get(step.uci.slice(0, 2) as Square)!
+    : { type: 'k' as const, color: 'w' as const }
 
   return (
     <div className="viewer" onKeyDown={onKeyDown}>
-      <div className="board-column">
-        <Board fen={step ? step.fenBefore : steps.at(-1)!.fenAfter} move={preview ?? step?.uci} />
+      <Island>
+        <Board fen={step ? step.fenBefore : steps.at(-1)!.fenAfter} move={preview ?? step?.uci} played={played} />
         <div className="controls">
           <button type="button" onClick={() => jump({ game: cursor.game, ply: 0 })} disabled={cursor.ply === 0} aria-label="Start of game"><Icon d="M7 5v14M18 5l-8 7 8 7z" /></button>
           <button type="button" onClick={back} disabled={atStart} aria-label="Previous half-move"><Icon d="M16 5l-8 7 8 7z" /></button>
@@ -116,6 +124,7 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
           <button type="button" onClick={next} disabled={atEnd} aria-label="Next half-move"><Icon d="M8 5l8 7-8 7z" /></button>
           <button type="button" onClick={() => jump({ game: cursor.game, ply: steps.length })} disabled={!step} aria-label="End of game"><Icon d="M17 5v14M6 5l8 7-8 7z" /></button>
         </div>
+        <Trail steps={steps} ply={cursor.ply} onSelect={(ply) => jump({ game: cursor.game, ply })} />
         <div className="position">
           {games.length > 1 && (
             <select
@@ -130,13 +139,14 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
           )}
           <span>{step ? `Half-move ${cursor.ply + 1} of ${steps.length}` : `${steps.length} half-moves played`}</span>
         </div>
-      </div>
+      </Island>
 
       <div className="move-column">
         <div aria-live={playing ? 'off' : 'polite'}>
-          <h2 className="move-name">{moveName}</h2>
-          <MoveSummary step={step} mode={mode} />
+          <h2 className="move-name">{step ? moveName(cursor.ply, step.san) : 'End of game'}</h2>
+          <Guide type={mover.type} color={mover.color}><MoveSummary step={step} mode={mode} /></Guide>
         </div>
+        <div className="sheet">
         <BitStream
           bits={allBits.join('')}
           bytes={bytes}
@@ -145,7 +155,42 @@ export function ReplayViewer({ mode, games: allGames, bytes }: Props) {
           revealFuture={mode === 'encode'}
         />
         {step && <MappingTable step={step} onPreview={setPreview} />}
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** Five moves around the cursor, as stepping stones. */
+function Trail({ steps, ply, onSelect }: { steps: Step[]; ply: number; onSelect: (ply: number) => void }) {
+  const first = Math.max(0, Math.min(ply - 2, steps.length - TRAIL_LENGTH))
+  return (
+    <div className="trail" role="group" aria-label="Moves">
+      {steps.slice(first, first + TRAIL_LENGTH).map((step, i) => {
+        const at = first + i
+        return (
+          <button
+            key={at}
+            type="button"
+            className={at < ply ? 'done' : undefined}
+            aria-current={at === ply ? 'step' : undefined}
+            aria-label={`Go to ${moveName(at, step.san)}`}
+            onClick={() => onSelect(at)}
+          >
+            {step.san}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** The piece about to move explains its own bits. */
+function Guide({ type, color, children }: { type: PieceSymbol; color: Color; children: ReactNode }) {
+  return (
+    <div className="guide" data-piece={color + type}>
+      <svg key={color + type} viewBox="6 2 33 39" aria-hidden="true"><Piece type={type} color={color} face /></svg>
+      <div className="bubble">{children}</div>
     </div>
   )
 }
@@ -159,11 +204,11 @@ function Icon({ d }: { d: string }) {
 }
 
 function MoveSummary({ step, mode }: { step: Step | undefined; mode: Props['mode'] }) {
-  if (!step) return <p className="summary">All the bits of this game have been read.</p>
-  if (step.legalCount === 1) return <p className="summary">Only one legal move: it is forced and carries no bits.</p>
+  if (!step) return <p>All the bits of this game have been read.</p>
+  if (step.legalCount === 1) return <p>Only one legal move: it is forced and carries no bits.</p>
   const k = step.bits.length
   return (
-    <p className="summary">
+    <p>
       {mode === 'encode' ? 'Writes' : 'Reads'} <code className="current-bits">{step.bits}</code>.{' '}
       {step.legalCount} legal moves, {2 ** k} kept, so k = {k} bits.
     </p>

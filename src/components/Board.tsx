@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import type { CSSProperties } from 'react'
 import { Piece } from './Piece'
 
 const FILES = 'abcdefgh'
@@ -9,10 +10,30 @@ const center = (square: string) => ({
   y: (8 - Number(square[1]) + 0.5) * SIZE,
 })
 
-export function Board({ fen, move }: { fen: string; move?: string }) {
+/** Squares the pieces come from, by arrival square. Castling also moves the rook. */
+function arrivals(uci: string, board: ReturnType<Chess['board']>): Map<string, string> {
+  const from = uci.slice(0, 2)
+  const to = uci.slice(2, 4)
+  const moves = new Map([[to, from]])
+  const king = board.flat().find((piece) => piece?.square === to)?.type === 'k'
+  if (king && from[0] === 'e' && to[0] === 'g') moves.set(`f${to[1]}`, `h${to[1]}`)
+  if (king && from[0] === 'e' && to[0] === 'c') moves.set(`d${to[1]}`, `a${to[1]}`)
+  return moves
+}
+
+interface Props {
+  fen: string
+  /** Move drawn as an arrow, about to be played. */
+  move?: string
+  /** Move that led here: its pieces slide in. */
+  played?: string
+}
+
+export function Board({ fen, move, played }: Props) {
   const board = new Chess(fen).board()
   const from = move?.slice(0, 2)
   const to = move?.slice(2, 4)
+  const slides = played ? arrivals(played, board) : new Map<string, string>()
 
   return (
     <svg
@@ -38,12 +59,23 @@ export function Board({ fen, move }: { fen: string; move?: string }) {
       {/* The arrow goes under the pieces, so it never hides one. */}
       {from && to && <Arrow from={from} to={to} />}
       {board.flat().map(
-        (piece) =>
-          piece && (
-            <g key={piece.square} transform={`translate(${center(piece.square).x - SIZE / 2} ${center(piece.square).y - SIZE / 2})`}>
-              <Piece type={piece.type} color={piece.color} />
+        (piece) => {
+          if (!piece) return null
+          const at = center(piece.square)
+          const start = slides.get(piece.square)
+          const slide = start && {
+            '--dx': `${center(start).x - at.x}px`,
+            '--dy': `${center(start).y - at.y}px`,
+          }
+          return (
+            // The position is part of a sliding piece's key, so each move plays once.
+            <g key={slide ? `${piece.square} ${fen}` : piece.square} transform={`translate(${at.x - SIZE / 2} ${at.y - SIZE / 2})`}>
+              <g className={slide ? 'slide' : undefined} style={slide as CSSProperties | undefined}>
+                <Piece type={piece.type} color={piece.color} />
+              </g>
             </g>
-          ),
+          )
+        },
       )}
     </svg>
   )
