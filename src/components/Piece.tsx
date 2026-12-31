@@ -36,7 +36,7 @@ const SHAPES: Record<PieceSymbol, ReactNode> = {
   ),
   k: (
     <>
-      <path className="cross" d="M22.5 4v9M18.5 7.5h8" />
+      <path d="M20.8 3.5h3.4v3h3v3.2h-3V15h-3.4V9.7h-3V6.5h3z" />
       <path d="M14 32c-1-4-5-6-5-11 0-6 8-7 11-3 0-3 1-5 2.5-6 1.5 1 2.5 3 2.5 6 3-4 11-3 11 3 0 5-4 7-5 11z" />
     </>
   ),

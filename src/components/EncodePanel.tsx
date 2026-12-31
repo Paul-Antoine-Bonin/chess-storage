@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { DEFAULT_MAX_PLIES, encodeText } from '../codec/encode'
 import { CodecError, type EncodeResult } from '../codec/types'
-import { ReplayViewer } from './ReplayViewer'
+import { EmptyViewer, ReplayViewer } from './ReplayViewer'
 
 /** About three seconds of work. Beyond that the page would freeze for too long. */
 const MAX_BYTES = 10_000
 
+/** Encoded on load, so the first screen already shows a game. */
+const EXAMPLE = 'hello world!'
+
 const format = (value: number) => value.toLocaleString('en-US')
 
 export function EncodePanel() {
-  const [text, setText] = useState('hello world!')
+  const [text, setText] = useState(EXAMPLE)
   const [maxPlies, setMaxPlies] = useState(String(DEFAULT_MAX_PLIES))
-  const [result, setResult] = useState<EncodeResult | null>(null)
+  const [result, setResult] = useState<EncodeResult | null>(() => encodeText(EXAMPLE))
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
 
@@ -65,78 +68,85 @@ export function EncodePanel() {
   const bits = (result?.bytes.length ?? 0) * 8
 
   return (
-    <div className="workspace">
-      <div className="column">
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault()
-            encode()
-          }}
-        >
-          <label className="field">
-            <span>Text</span>
-            <textarea
-              rows={5}
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value)
-                reset()
+    <>
+      <div className="bench">
+        <div className="workspace">
+          <div className="column">
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault()
+                encode()
               }}
-            />
-          </label>
-          <div className="row">
-            <button type="submit" className="primary">Encode</button>
-            <label className="inline-field">
-              New game after
-              <input
-                type="number"
-                min={1}
-                step={1}
-                value={maxPlies}
-                onChange={(event) => {
-                  setMaxPlies(event.target.value)
-                  reset()
-                }}
-              />
-              half-moves
-            </label>
+            >
+              <label className="field">
+                <span>Text to store</span>
+                <textarea
+                  rows={5}
+                  value={text}
+                  onChange={(event) => {
+                    setText(event.target.value)
+                    reset()
+                  }}
+                />
+              </label>
+              <label className="inline-field">
+                New game after
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={maxPlies}
+                  onChange={(event) => {
+                    setMaxPlies(event.target.value)
+                    reset()
+                  }}
+                />
+                half-moves
+              </label>
+              <button type="submit" className="primary">Encode</button>
+            </form>
+
+            {error && <p className="message error" role="alert">{error}</p>}
+            {result && result.games.length === 0 && (
+              <p className="message" role="status">Empty text needs no move, so the PGN is empty.</p>
+            )}
+            {result && result.games.length > 0 && (
+              <dl className="stats">
+                <div><dt>UTF-8 bytes</dt><dd>{format(result.bytes.length)}</dd></div>
+                <div><dt>Bits</dt><dd>{format(bits)}</dd></div>
+                <div><dt>Half-moves</dt><dd>{format(plies)}</dd></div>
+                <div><dt>Games</dt><dd>{format(result.games.length)}</dd></div>
+                <div><dt>Bits per half-move</dt><dd>{(bits / plies).toFixed(2)}</dd></div>
+                <div><dt>PGN / text size</dt><dd>{Math.round(result.pgn.length / result.bytes.length)}x</dd></div>
+              </dl>
+            )}
           </div>
-        </form>
 
-        {error && <p className="message error" role="alert">{error}</p>}
-        {result && result.games.length === 0 && (
-          <p className="message" role="status">Empty text needs no move, so the PGN is empty.</p>
-        )}
-
-        {result && result.games.length > 0 && (
-          <>
-            <dl className="stats">
-              <div><dt>UTF-8 bytes</dt><dd>{format(result.bytes.length)}</dd></div>
-              <div><dt>Bits</dt><dd>{format(bits)}</dd></div>
-              <div><dt>Half-moves</dt><dd>{format(plies)}</dd></div>
-              <div><dt>Games</dt><dd>{format(result.games.length)}</dd></div>
-              <div><dt>Bits per half-move</dt><dd>{(bits / plies).toFixed(2)}</dd></div>
-              <div><dt>PGN / text size</dt><dd>{Math.round(result.pgn.length / result.bytes.length)}x</dd></div>
-            </dl>
-            <label className="field">
-              <span>PGN</span>
-              <textarea className="mono" rows={12} readOnly value={result.pgn} />
-            </label>
-            <div className="row">
-              <button type="button" onClick={copy}>Copy PGN</button>
-              <button type="button" onClick={download}>Download .pgn</button>
-              <span role="status">{copyStatus}</span>
-            </div>
-          </>
-        )}
+          {result && result.games.length > 0 ? (
+            <ReplayViewer key={result.pgn} mode="encode" games={result.games} bytes={result.bytes} />
+          ) : (
+            <EmptyViewer title="No game yet">
+              Press Encode to replay your text move by move and see which bits each move carries.
+            </EmptyViewer>
+          )}
+        </div>
       </div>
 
-      {result && result.games.length > 0 ? (
-        <ReplayViewer key={result.pgn} mode="encode" games={result.games} bytes={result.bytes} />
-      ) : (
-        <p className="placeholder">Encode some text to replay the game and see which bits each move carries.</p>
+      {result && result.games.length > 0 && (
+        <div className="export">
+          <div className="stack">
+            <h2>Your PGN</h2>
+            <p>These moves are the text. Paste them into Decode to get it back.</p>
+            <div className="row">
+              <button type="button" className="primary" onClick={copy}>Copy PGN</button>
+              <button type="button" onClick={download}>Download .pgn</button>
+            </div>
+            <span role="status">{copyStatus}</span>
+          </div>
+          <textarea className="mono" aria-label="PGN" rows={12} readOnly value={result.pgn} />
+        </div>
       )}
-    </div>
+    </>
   )
 }

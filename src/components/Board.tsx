@@ -22,21 +22,29 @@ export function Board({ fen, move }: { fen: string; move?: string }) {
       aria-label={move ? `Chessboard, next move ${from} to ${to}` : 'Chessboard, final position'}
     >
       {board.map((row, y) =>
-        row.map((piece, x) => {
+        row.map((_, x) => {
           const square = `${FILES[x]}${8 - y}`
           const dark = (x + y) % 2 === 1
           return (
             <g key={square} transform={`translate(${x * SIZE} ${y * SIZE})`}>
               <rect width={SIZE} height={SIZE} className={dark ? 'dark' : 'light'} />
               {(square === from || square === to) && <rect width={SIZE} height={SIZE} className="mark" />}
-              {x === 0 && <text x={2.5} y={9} className={dark ? 'on-dark' : 'on-light'}>{8 - y}</text>}
+              {x === 0 && <text x={2.5} y={10} className={dark ? 'on-dark' : 'on-light'}>{8 - y}</text>}
               {y === 7 && <text x={SIZE - 2.5} y={SIZE - 3} textAnchor="end" className={dark ? 'on-dark' : 'on-light'}>{FILES[x]}</text>}
-              {piece && <Piece type={piece.type} color={piece.color} />}
             </g>
           )
         }),
       )}
+      {/* The arrow goes under the pieces, so it never hides one. */}
       {from && to && <Arrow from={from} to={to} />}
+      {board.flat().map(
+        (piece) =>
+          piece && (
+            <g key={piece.square} transform={`translate(${center(piece.square).x - SIZE / 2} ${center(piece.square).y - SIZE / 2})`}>
+              <Piece type={piece.type} color={piece.color} />
+            </g>
+          ),
+      )}
     </svg>
   )
 }

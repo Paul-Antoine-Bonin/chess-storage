@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { decodePgn } from '../codec/decode'
 import { CodecError, type CodecErrorCode, type DecodeResult } from '../codec/types'
-import { ReplayViewer } from './ReplayViewer'
+import { EmptyViewer, ReplayViewer } from './ReplayViewer'
 
 const MAX_PGN_LENGTH = 300_000
 
@@ -54,7 +54,7 @@ export function DecodePanel() {
   const hasMoves = result?.games.some((game) => game.steps.length > 0)
 
   return (
-    <div className="workspace">
+    <div className="bench"><div className="workspace">
       <div className="column">
         <form
           className="stack"
@@ -111,8 +111,10 @@ export function DecodePanel() {
       {result && hasMoves ? (
         <ReplayViewer key={run} mode="decode" games={result.games} bytes={result.bytes} />
       ) : (
-        <p className="placeholder">Decode a PGN to watch the bits come back move by move.</p>
+        <EmptyViewer title="No game yet">
+          Paste a PGN and press Decode to watch the bits come back move by move.
+        </EmptyViewer>
       )}
-    </div>
+    </div></div>
   )
 }

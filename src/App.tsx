@@ -17,10 +17,15 @@ export function App() {
 
   return (
     <>
+      <p className="notice">
+        <strong>Not encryption, not a backup.</strong> Anyone can decode these games, so keep private
+        information out of them.
+      </p>
+
       <header className="masthead">
         <div>
           <h1>Chess Storage</h1>
-          <p>Every legal move is a choice. Every choice stores a few bits.</p>
+          <p>Turn text into legal chess games, then read it back.</p>
         </div>
         <div className="tabs" role="tablist" aria-label="Mode" onKeyDown={onKeyDown}>
           {TABS.map((name) => (
@@ -38,11 +43,6 @@ export function App() {
           ))}
         </div>
       </header>
-
-      <p className="notice">
-        <strong>Not encryption, not a backup.</strong> Anyone can decode these games. Do not store
-        private information.
-      </p>
 
       {/* Both panels stay mounted so that switching tabs never loses work. */}
       <main>
